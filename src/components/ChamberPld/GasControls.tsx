@@ -3,7 +3,7 @@ import { Button, HStack, Input, Select, Text, VStack } from "@chakra-ui/react";
 
 import useChamberPldCall from "../../hooks/useChamberPldCall";
 import useChamberPldStore from "../../stores/chamberPld";
-import { Field } from "./primitives";
+import { Field, pressureControlState } from "./primitives";
 import { Call, NumberOp, OpButton, ReplyText, SwitchOp, TwoNumberOp, operatorTitle, useReply } from "./controlPrimitives";
 
 const GAUGE_OPTIONS = [
@@ -14,11 +14,15 @@ const GAUGE_OPTIONS = [
 ];
 
 /**
+ * Control first, then the setpoint: pld-service refuses a setpoint while
+ * pressure control is off, and off (or any interlock) clears it -- so the row
+ * is disabled until control is on.
+ *
  * The setpoint alone picks the regime (low: IG1/flow table, <= 2e-4 Torr;
  * high: CDG/PID, >= 3e-3 Torr) -- a setpoint between them is refused, so the
  * gauge picker is advisory, not a regime override.
  */
-const SetPressureRow = ({ call }: { call: Call }) => {
+const SetPressureRow = ({ call, controlOff }: { call: Call; controlOff: boolean }) => {
   const [torr, setTorr] = useState("");
   const [gauge, setGauge] = useState("");
   const [reply, setReply] = useReply();
@@ -33,10 +37,11 @@ const SetPressureRow = ({ call }: { call: Call }) => {
           w="76px"
           aria-label="Pressure setpoint"
           placeholder="Torr"
+          isDisabled={controlOff}
           value={torr}
           onChange={(e) => setTorr(e.target.value)}
         />
-        <Select size="xs" w="90px" aria-label="Gauge" value={gauge} onChange={(e) => setGauge(e.target.value)}>
+        <Select size="xs" w="90px" aria-label="Gauge" isDisabled={controlOff} value={gauge} onChange={(e) => setGauge(e.target.value)}>
           {GAUGE_OPTIONS.map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}
@@ -46,8 +51,8 @@ const SetPressureRow = ({ call }: { call: Call }) => {
         <Button
           size="xs"
           isLoading={call.busy}
-          isDisabled={!call.canOperate || !valid}
-          title={operatorTitle(call)}
+          isDisabled={!call.canOperate || !valid || controlOff}
+          title={operatorTitle(call, controlOff ? "Turn pressure control on first" : undefined)}
           onClick={() =>
             call
               .run((c) =>
@@ -75,6 +80,7 @@ const SetPressureRow = ({ call }: { call: Call }) => {
 const GasFields = () => {
   const call = useChamberPldCall();
   const gas = useChamberPldStore((s) => s.chamber?.gas);
+  const controlState = pressureControlState(gas);
 
   return (
       <VStack align="stretch" spacing={2}>
@@ -92,12 +98,13 @@ const GasFields = () => {
           <SwitchOp
             call={call}
             label=""
-            checked={Boolean(gas?.pressure_control)}
+            // On from armed onward: `pressure_control` alone is only true while regulating.
+            checked={controlState != null && controlState !== "off"}
             op={(c, on) => c.set_pressure_control({ on })}
           />
         </Field>
         <Field label="Pressure setpoint">
-          <SetPressureRow call={call} />
+          <SetPressureRow call={call} controlOff={controlState === "off"} />
         </Field>
         <Field label="Flow limits (sccm)">
           <TwoNumberOp

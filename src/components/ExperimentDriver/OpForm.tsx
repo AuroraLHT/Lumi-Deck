@@ -148,6 +148,7 @@ const StepsInput = ({ steps, setSteps }: { steps: StepRow[]; setSteps: (s: StepR
                 type="number"
                 step="any"
                 aria-label={`Step ${i + 1} ${key}`}
+                placeholder={key === "ramp_rate" ? "limit" : undefined}
                 value={s[key]}
                 onChange={(e) => update(i, key, e.target.value)}
               />

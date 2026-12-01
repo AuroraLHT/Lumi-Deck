@@ -25,6 +25,7 @@ import {
   TruncatedText,
   fmt,
   fmtTorr,
+  PressureControlBadge,
   sortedEntries,
 } from "./primitives";
 import {
@@ -479,7 +480,7 @@ const GasSection = memo(({ gas }: { gas?: PldGas }) => (
         <Text fontSize="xs">{gas?.pumping ?? "—"}</Text>
       </Field>
       <Field label="Pressure control">
-        <BoolBadge value={gas?.pressure_control} />
+        <PressureControlBadge gas={gas} />
       </Field>
       <Field label="Setpoint">
         <Text fontSize="xs">
