@@ -4,7 +4,7 @@ import { Box, SimpleGrid, Text } from "@chakra-ui/react";
 import useChamberPldStore from "../../stores/chamberPld";
 import useChamberPldNodeStore from "../../stores/nodes/chamberPld";
 import useExperimentDriverNodeStore from "../../stores/nodes/experimentDriver";
-import { BoolBadge, Field, TruncatedText, fmt, fmtTorr } from "../ChamberPld/primitives";
+import { BoolBadge, Field, PressureControlBadge, TruncatedText, fmt, fmtTorr } from "../ChamberPld/primitives";
 import { CATEGORY_READINGS, OpSpec, Reading } from "./opRegistry";
 
 const txt = (v: ReactNode) => <Text fontSize="xs">{v}</Text>;
@@ -132,7 +132,7 @@ const OpLiveContext = ({ op }: { op: OpSpec }) => {
     ),
     pressureControl: (
       <Field label="Pressure control" key="pc">
-        <BoolBadge value={gas?.pressure_control} />
+        <PressureControlBadge gas={gas} />
       </Field>
     ),
     pressureSetpoint: (

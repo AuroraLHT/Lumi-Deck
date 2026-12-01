@@ -20,7 +20,7 @@ const OP_BY_ID = new Map(OP_REGISTRY.map((op) => [op.id, op]));
  * The same RPCs serve both chamber drivers -- pld-service, and the legacy
  * MI-mode backup through PASCAL -- with the driver choosing the behavior, so
  * nothing here branches on it beyond saying which one is live: under legacy
- * MI mode some ops (set_pressure) raise a prompt for a person instead of
+ * MI mode some ops (set_pressure_setpoint) raise a prompt for a person instead of
  * acting, and that prompt arrives on the card above like any other.
  */
 const OperationConsole = ({ locked }: { locked: boolean }) => {

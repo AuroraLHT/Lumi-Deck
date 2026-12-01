@@ -13,7 +13,7 @@ export interface StepRow {
   wait_time: string;
 }
 
-export const NEW_STEP: StepRow = { temperature: "", ramp_rate: "20", wait_time: "0" };
+export const NEW_STEP: StepRow = { temperature: "", ramp_rate: "", wait_time: "0" };
 
 const initialValues = (op: OpSpec): Values =>
   Object.fromEntries(
@@ -37,12 +37,13 @@ const buildPayload = (op: OpSpec, values: Values, steps: StepRow[]) => {
   const invalid: string[] = [];
   for (const f of op.fields) {
     if (f.type === "steps") {
+      // A blank ramp rate is left out: the driver then uses the substrate's limit.
       const parsed = steps.map((s) => ({
         temperature: parseNumber(s.temperature, false),
-        ramp_rate: parseNumber(s.ramp_rate, false),
+        ...(s.ramp_rate.trim() === "" ? {} : { ramp_rate: parseNumber(s.ramp_rate, false) }),
         wait_time: parseNumber(s.wait_time, false),
       }));
-      if (parsed.length === 0 || parsed.some((s) => s.temperature == null || s.ramp_rate == null || s.wait_time == null)) {
+      if (parsed.length === 0 || parsed.some((s) => s.temperature == null || s.ramp_rate === null || s.wait_time == null)) {
         invalid.push(f.label);
       }
       payload[f.key] = parsed;

@@ -12,6 +12,8 @@ import {
   Text,
 } from "@chakra-ui/react";
 
+import { PldGas } from "../../generated/lumi";
+
 /** A titled block inside the PLD chamber panel. */
 export const Section = ({
   title,
@@ -210,3 +212,28 @@ export const PumpStateBadge = ({ state }: { state: string | null | undefined }) 
     {state ?? "—"}
   </Badge>
 );
+
+const PRESSURE_CONTROL_COLOR: Record<string, string> = {
+  off: "gray",
+  armed: "orange",
+  switching: "blue",
+  regulating: "green",
+};
+
+/**
+ * Pressure control's state: off, armed (on, waiting for a setpoint),
+ * switching (changing regime) or regulating. `pressure_control` alone is only
+ * true while regulating, so it read "off" for an armed loop; it stays the
+ * fallback for a node that predates `pressure_control_state`.
+ */
+export const pressureControlState = (gas: PldGas | null | undefined): string | undefined =>
+  gas?.pressure_control_state ?? (gas == null ? undefined : gas.pressure_control ? "regulating" : "off");
+
+export const PressureControlBadge = ({ gas }: { gas: PldGas | null | undefined }) => {
+  const state = pressureControlState(gas);
+  return (
+    <Badge variant="subtle" colorScheme={PRESSURE_CONTROL_COLOR[state ?? ""] ?? "gray"} fontSize="0.65rem">
+      {state ?? "—"}
+    </Badge>
+  );
+};
