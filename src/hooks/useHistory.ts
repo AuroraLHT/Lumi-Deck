@@ -4,6 +4,7 @@ import { QueryClient, keepPreviousData, useQuery, useQueryClient } from "@tansta
 import {
   ChamberLogClient,
   ExperimentDriverClient,
+  ListGrowths,
   ListSamples,
   LogWindowQuery,
   LumiTransport,
@@ -110,6 +111,24 @@ export const useSampleDetail = (sampleId: number | null) =>
     ["sample", sampleId],
     (t) => driver(t).get_sample({ sample_id: sampleId! }),
     { enabled: sampleId !== null }
+  );
+
+/** Growth records, newest first: a sequence run, a sample's depositions, or manual fires. */
+export const useGrowths = (
+  filter: Pick<ListGrowths, "sample_id" | "substrate_id" | "kind" | "outcome" | "search" | "run_id">
+) =>
+  useHistoryQuery("experiment", ["growths", filter], (t) => driver(t).list_growths({ limit: SAMPLE_PAGE, ...filter }));
+
+/** One growth with its layers, trains and recordings; a running one is followed. */
+export const useGrowth = (growthId: number | null) =>
+  useHistoryQuery(
+    "experiment",
+    ["growth", growthId],
+    (t) => driver(t).get_growth({ growth_id: growthId! }),
+    {
+      enabled: growthId !== null,
+      refetchInterval: (q) => (q.state.data?.outcome === "running" ? LIVE_MS : false),
+    }
   );
 
 /** The sample's step journal, oldest first -- the order it happened in. */

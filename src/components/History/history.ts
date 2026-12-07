@@ -1,4 +1,4 @@
-import { RecordingDetections, StepInfo } from "../../generated/lumi";
+import { RecordingDetections, RecordingEvent, StepInfo } from "../../generated/lumi";
 
 /** Epoch seconds -> "Sep 24, 15:49:46", in the viewer's time zone. */
 export const formatTime = (sec: number | null | undefined, withDate = true) =>
@@ -142,4 +142,48 @@ export const sessionsOf = (steps: StepInfo[]): WorkSession[] => {
     }
   }
   return sessions;
+};
+
+/** A stretch of a recording that kept less than everything, for shading under its charts. */
+export interface TimeSpan {
+  kind: "paused" | "timelapse" | "standby";
+  /** Unix seconds; end is the recording's end when the stretch never closed. */
+  start: number;
+  end: number;
+  label: string;
+}
+
+/**
+ * Paused stretches (recording_paused to recording_resumed), time-lapse ones (a
+ * frame_interval above 0 until the next frame_interval) and the RHEED gun's
+ * standby (rheed_standby to rheed_resume), read from the recording's events.
+ */
+export const recordingSpans = (events: RecordingEvent[], end: number): TimeSpan[] => {
+  const spans: TimeSpan[] = [];
+  let paused: number | null = null;
+  let lapse: { start: number; s: number } | null = null;
+  let standby: number | null = null;
+  const closeLapse = (t: number) => {
+    if (lapse) spans.push({ kind: "timelapse", start: lapse.start, end: t, label: `1 frame / ${lapse.s} s` });
+    lapse = null;
+  };
+  for (const e of [...events].sort((a, b) => a.time - b.time)) {
+    if (e.kind === "recording_paused" && paused === null) paused = e.time;
+    else if (e.kind === "recording_resumed" && paused !== null) {
+      spans.push({ kind: "paused", start: paused, end: e.time, label: "paused" });
+      paused = null;
+    } else if (e.kind === "frame_interval") {
+      closeLapse(e.time);
+      const s = Number(e.detail?.interval_s);
+      if (Number.isFinite(s) && s > 0) lapse = { start: e.time, s };
+    } else if (e.kind === "rheed_standby" && standby === null) standby = e.time;
+    else if (e.kind === "rheed_resume" && standby !== null) {
+      spans.push({ kind: "standby", start: standby, end: e.time, label: "RHEED standby" });
+      standby = null;
+    }
+  }
+  if (paused !== null) spans.push({ kind: "paused", start: paused, end, label: "paused" });
+  closeLapse(end);
+  if (standby !== null) spans.push({ kind: "standby", start: standby, end, label: "RHEED standby" });
+  return spans;
 };

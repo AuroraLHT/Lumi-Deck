@@ -22,7 +22,7 @@ import {
   StepInfo,
 } from "../../generated/lumi";
 import RecordingTimeChart from "./RecordingTimeChart";
-import { formatTime } from "./history";
+import { TimeSpan, formatTime } from "./history";
 
 /**
  * The detector's boxes for one frame, over it. Boxes come in the detector's
@@ -75,12 +75,14 @@ export const DetectionChart = ({
   t0,
   cursor,
   deposition,
+  spans,
   onSeek,
 }: {
   detections: RecordingDetections;
   t0: number;
   cursor: number | null;
   deposition: StepInfo | null;
+  spans?: TimeSpan[];
   onSeek: (time: number) => void;
 }) => {
   const lines = useMemo(
@@ -99,6 +101,7 @@ export const DetectionChart = ({
       t0={t0}
       cursor={cursor}
       deposition={deposition}
+      spans={spans}
       onSeek={onSeek}
       yLegend="Class score"
       yRange={[0, 1]}

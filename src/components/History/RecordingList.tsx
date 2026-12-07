@@ -102,6 +102,18 @@ const RecordingList = ({
                       Rec
                     </Badge>
                   )}
+                  {r.location && (
+                    // Where the file lives now: the recording disk ("hot") or moved to the archive.
+                    <Badge
+                      variant="subtle"
+                      colorScheme={r.location === "archive" ? "purple" : "gray"}
+                      fontSize="0.55rem"
+                      flexShrink={0}
+                      title={r.folder ?? undefined}
+                    >
+                      {r.location}
+                    </Badge>
+                  )}
                   <Badge variant="outline" fontSize="0.55rem" flexShrink={0}>
                     {r.format_version ? `v${r.format_version}` : "v1"}
                   </Badge>

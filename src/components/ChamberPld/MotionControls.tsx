@@ -30,6 +30,11 @@ const MotionControls = () => {
   const call = useChamberPldCall();
   const motion = useChamberPldStore((s) => s.chamber?.motion);
   const [stopReply, setStopReply] = useReply();
+  // "Sample" is pld-service's axis name; anything but IDLE (or unknown) is moving.
+  const sampleMoving = useChamberPldStore((s) => {
+    const axis = s.chamber?.motion?.axes?.Sample;
+    return axis != null && axis !== "IDLE" && axis !== "STOPPED";
+  });
 
   return (
     <Section title="Motion">
@@ -110,6 +115,25 @@ const MotionControls = () => {
             step={0.1}
             op={(c, position) => c.set_sample_position({ position, wait: false })}
           />
+        </Field>
+        <Field label="Sample zero">
+          <HStack spacing={1} justify="flex-end" align="flex-start">
+            {motion?.sample_zero != null && (
+              <Text fontSize="xs" color="text.muted" mt="3px" title="The stage's raw angle that reads 0°">
+                raw {motion.sample_zero.toFixed(2)}°
+              </Text>
+            )}
+            <ConfirmOpButton
+              call={call}
+              colorScheme="blue"
+              variant="outline"
+              isDisabled={sampleMoving}
+              confirmLabel="Call the sample's present angle 0°? Nothing moves; every later sample angle, a sequence's too, is measured from here."
+              op={(c) => c.zero_sample()}
+            >
+              Set 0 here
+            </ConfirmOpButton>
+          </HStack>
         </Field>
         <Field label="RHEED gun X (mm)">
           <NumberOp

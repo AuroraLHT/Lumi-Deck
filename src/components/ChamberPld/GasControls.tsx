@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { Button, HStack, Input, Select, Text, VStack } from "@chakra-ui/react";
+import { Box, Button, HStack, Input, Select, Text, VStack } from "@chakra-ui/react";
 
 import useChamberPldCall from "../../hooks/useChamberPldCall";
 import useChamberPldStore from "../../stores/chamberPld";
-import { Field, pressureControlState } from "./primitives";
+import { BypassBandBadge, Field, pressureControlState } from "./primitives";
 import { Call, NumberOp, OpButton, ReplyText, SwitchOp, TwoNumberOp, operatorTitle, useReply } from "./controlPrimitives";
 
 const GAUGE_OPTIONS = [
@@ -19,8 +19,9 @@ const GAUGE_OPTIONS = [
  * is disabled until control is on.
  *
  * The setpoint alone picks the regime (low: IG1/flow table, <= 2e-4 Torr;
- * high: CDG/PID, >= 3e-3 Torr) -- a setpoint between them is refused, so the
- * gauge picker is advisory, not a regime override.
+ * high: CDG/PID, 3e-3..1e-1 Torr) -- a setpoint between them or above is
+ * refused, so the gauge picker is advisory, not a regime override. In the high
+ * regime the bypass valve turns by band; its state shows under the row.
  */
 const SetPressureRow = ({ call, controlOff }: { call: Call; controlOff: boolean }) => {
   const [torr, setTorr] = useState("");
@@ -106,6 +107,10 @@ const GasFields = () => {
         <Field label="Pressure setpoint">
           <SetPressureRow call={call} controlOff={controlState === "off"} />
         </Field>
+        {/* Its own row: a long band state beside the setpoint squeezes the label. */}
+        <Box textAlign="right">
+          <BypassBandBadge gas={gas} />
+        </Box>
         <Field label="Flow limits (sccm)">
           <TwoNumberOp
             call={call}

@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { immer } from "zustand/middleware/immer";
 
+import { DiskSpace, TieringStatus } from "../../generated/lumi";
 import { StreamNode, StreamNodeState } from "./base";
 
 export interface StorageNodeState extends StreamNodeState {
@@ -21,6 +22,16 @@ export interface StorageNodeState extends StreamNodeState {
    * record because RHEED or the chamber is down -- that is what this says.
    */
   deps_available: Record<string, boolean>;
+  /** The user paused the recording: the file stays open, frames are not kept. */
+  paused: boolean;
+  /** Time-lapse: one frame kept every this many seconds; 0 = every frame. */
+  frame_interval_s: number;
+  /** The disk guard stopped keeping frames -- not a user pause. */
+  frames_paused: boolean;
+  disk_full: boolean;
+  /** Select fields, not the object: it is rebuilt on every heartbeat. */
+  disk: DiskSpace | null;
+  tiering: TieringStatus | null;
 }
 
 // An alias, not `interface ... extends ... {}`: an interface with no members of
@@ -37,6 +48,12 @@ const useStorageNodeStore = create<StorageNode>()(
       project_name: null,
       path: null,
       deps_available: {},
+      paused: false,
+      frame_interval_s: 0,
+      frames_paused: false,
+      disk_full: false,
+      disk: null,
+      tiering: null,
     },
     setState: (newState) =>
       set((state) => {

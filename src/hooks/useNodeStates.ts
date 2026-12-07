@@ -177,6 +177,12 @@ const useNodeStates = () => {
       project_name: storageState?.project_name ?? null,
       path: storageState?.path ?? null,
       deps_available: storageState?.deps_available ?? {},
+      paused: Boolean(storageState?.paused),
+      frame_interval_s: storageState?.frame_interval_s ?? 0,
+      frames_paused: Boolean(storageState?.frames_paused),
+      disk_full: Boolean(storageState?.disk_full),
+      disk: storageState?.disk ?? null,
+      tiering: storageState?.tiering ?? null,
     });
 
     // The whole driver state rides the heartbeat, open gates and running task

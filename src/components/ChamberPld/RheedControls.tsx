@@ -6,6 +6,7 @@ import useChamberPldStore from "../../stores/chamberPld";
 import { Section, fmt } from "./primitives";
 import { LastGunAction } from "./ActivityList";
 import { AnyReply, NumberOp, OpButton, ReplyText, SwitchOp, TwoNumberOp, useReply } from "./controlPrimitives";
+import RheedStandbyControl from "../ExperimentDriver/RheedStandby";
 
 const TABULAR = { fontVariantNumeric: "tabular-nums" };
 
@@ -228,6 +229,11 @@ const RheedControls = () => {
               Emergency off
             </OpButton>
           </HStack>
+          {/* Standby is the driver's (it steps the filament down and keeps the
+              working current), so it sits beside the gun's all-offs. */}
+          <Box mt={1}>
+            <RheedStandbyControl />
+          </Box>
           <Box mt={1}>
             <LastGunAction />
           </Box>
