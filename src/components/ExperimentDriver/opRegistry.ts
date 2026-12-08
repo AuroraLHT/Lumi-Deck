@@ -19,7 +19,7 @@ import {
   SetLaserEnergy,
   SetLaserHv,
   SetMfcFlow,
-  SetPressure,
+  SetPressureSetpoint,
   SetPressureControl,
   SetTarget,
   StartMiLogging,
@@ -154,6 +154,9 @@ export interface OpSpec {
 const stopDeposition = (c: ExperimentDriverClient) => c.stop_deposition({ reason: "operator stop" });
 /** Ends whatever task runs; a heating task switches the PID off and holds the LD current. */
 const cancelTask = (c: ExperimentDriverClient) => c.cancel_task({ reason: "operator stop" });
+/** The driver holds every ramp to the substrate's limit by area, and refuses a faster one outright. */
+const RAMP_LIMIT =
+  "Ramp rate blank: the substrate's limit (10 °C/min for ≥ 75 mm², 20 for ≥ 50, 30 below; 10 with no substrate). Faster is refused.";
 const HOLD = "PID goes off and the heater stays at its present current, so the temperature settles wherever that current puts it.";
 
 const dryrun: FieldSpec = { key: "is_dryrun", label: "Dry run", type: "boolean", initial: false };
@@ -287,10 +290,10 @@ export const OP_REGISTRY: OpSpec[] = [
     startsTask: true,
     label: "Ramp to temperature",
     category: "Heating laser",
-    hint: "Needs the heating laser on first. Wait off: the task ends once the ramp is under way.",
+    hint: `Needs the heating laser on first. Wait off: the task ends once the ramp is under way. ${RAMP_LIMIT}`,
     fields: [
       { key: "temperature", label: "Temperature", type: "number", unit: "°C" },
-      { key: "ramp_rate", label: "Ramp rate", type: "number", unit: "°C/min", initial: "20" },
+      { key: "ramp_rate", label: "Ramp rate", type: "number", unit: "°C/min", min: 0, optional: true },
       { key: "wait", label: "Wait until arrived", type: "boolean", initial: true },
     ],
     run: (c, p) => c.to_temperature(p as unknown as ToTemperature),
@@ -302,7 +305,8 @@ export const OP_REGISTRY: OpSpec[] = [
     startsTask: true,
     label: "Cool down",
     category: "Heating laser",
-    fields: [{ key: "ramp_rate", label: "Ramp rate", type: "number", unit: "°C/min", initial: "20" }],
+    hint: RAMP_LIMIT,
+    fields: [{ key: "ramp_rate", label: "Ramp rate", type: "number", unit: "°C/min", min: 0, optional: true }],
     run: (c, p) => c.cool_down(p as CoolDown),
     stop: cancelTask,
     stopConfirm: `Stop the cool-down now? ${HOLD}`,
@@ -312,7 +316,7 @@ export const OP_REGISTRY: OpSpec[] = [
     startsTask: true,
     label: "Anneal",
     category: "Heating laser",
-    hint: "Steps run in order: ramp to each temperature, then hold.",
+    hint: `Steps run in order: ramp to each temperature, then hold. ${RAMP_LIMIT}`,
     fields: [{ key: "steps", label: "Steps", type: "steps" }],
     run: (c, p) => c.anneal(p as unknown as Anneal),
     stop: cancelTask,
@@ -461,20 +465,23 @@ export const OP_REGISTRY: OpSpec[] = [
     fields: [{ key: "enabled", label: "Enabled", type: "boolean", initial: true }],
     run: (c, p) => c.set_mfc_control(p as unknown as SetMfcControl),
   },
-  {
-    id: "set_pressure",
-    label: "Set pressure setpoint",
-    category: "Gas & pressure",
-    hint: "≤ 2e-4 Torr runs the low regime, ≥ 3e-3 the high one; between is refused. Takes effect with pressure control on.",
-    fields: [{ key: "pressure", label: "Pressure", type: "number", unit: "Torr", step: 0.0001 }],
-    run: (c, p) => c.set_pressure(p as unknown as SetPressure),
-  },
+  // Control first, then the setpoint: pld-service refuses a setpoint while
+  // control is off, and off (or any interlock) clears it.
   {
     id: "set_pressure_control",
     label: "Pressure control on/off",
     category: "Gas & pressure",
+    hint: "On arms control and moves nothing; Set pressure setpoint then starts it. Off stops it and clears the setpoint.",
     fields: [{ key: "on", label: "On", type: "boolean", initial: true }],
     run: (c, p) => c.set_pressure_control(p as unknown as SetPressureControl),
+  },
+  {
+    id: "set_pressure_setpoint",
+    label: "Set pressure setpoint",
+    category: "Gas & pressure",
+    hint: "Refused while pressure control is off -- turn it on first. ≤ 2e-4 Torr runs the low regime, 3e-3 to 1 the high one; between is refused.",
+    fields: [{ key: "pressure", label: "Pressure", type: "number", unit: "Torr", step: 0.0001 }],
+    run: (c, p) => c.set_pressure_setpoint(p as unknown as SetPressureSetpoint),
   },
 
   // --- Target ----------------------------------------------------------------
