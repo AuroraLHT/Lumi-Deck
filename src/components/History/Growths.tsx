@@ -209,6 +209,8 @@ export const GrowthList = ({
                   {`#${g.growth_id} · ${g.kind ?? ""} · ${formatTime(g.started_at)}`}
                   {g.sample_id != null && ` · sample ${g.sample_id}`}
                   {g.total_pulses ? ` · ${g.total_pulses.toLocaleString()} pulses` : ""}
+                  {/* The list carries the count only; the trains come with get_growth. */}
+                  {g.n_trains ? ` · ${g.n_trains} train${g.n_trains === 1 ? "" : "s"}` : ""}
                 </Text>
               </Button>
             ))}
