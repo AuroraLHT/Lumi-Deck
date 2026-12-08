@@ -23,15 +23,12 @@ import { NumberOp, OpButton, ReplyText, useReply } from "./controlPrimitives";
  * (`travel` is only reported by 2.13, so it marks that frame). 2.7 to 2.11 home
  * at the close end and count up to max_steps.
  *
- * 2.14-ca sets the close end by hand (MK) rather than calibrating it, so an
- * unset travel there reads "close end not set", not "not calibrated".
- *
  * Move to needs the valve homed; Home, Open fully and
  * Move by work unhomed. All four are off while pld-service has bypass motor
  * movement disabled (`[bypass] motion = 0`, the default while the mechanism is
- * redesigned), and while pressure control turns the valve by band (pld-service
- * refuses manual moves then): they are greyed out, as in pld-gui. Stop, Speed
- * and Release still work. Move by empties its field once sent, so a double click
+ * redesigned), while pressure control turns the valve by band, and while STOP
+ * motors is latched (pld-service refuses moves in both): they are greyed out, as
+ * in pld-gui. Stop, Speed and Release still work. Move by empties its field once sent, so a double click
  * can't move twice as far.
  *
  * Every reply goes to one full-width line at the bottom rather than under its
@@ -61,14 +58,15 @@ const BypassControls = () => {
   const moveMax = openEndFrame ? 0 : maxSteps;
   const moveRange =
     moveMin != null && moveMax != null ? `, ${moveMin}–${moveMax}` : openEndFrame ? ", ≤ 0" : "";
-  const manualTravel = bypass.firmware === "2.14-ca"; // close end set by hand (MK), not calibrated
   const bandHolds = bandState != null && !controlOff;
   const motionOffTitle = motionOff
     ? "Bypass motor movement is disabled in pld-service ([bypass] motion = 0)."
     : bandHolds
     ? "Pressure control is turning the valve by band; turn pressure control off to move it by hand."
+    : motorsStopped
+    ? "Motor stop is latched: Reset motors first."
     : undefined;
-  const locked = motionOff || bandHolds;
+  const locked = motionOff || bandHolds || motorsStopped;
 
   return (
     <Section title="Bypass valve">
@@ -128,8 +126,7 @@ const BypassControls = () => {
         )}
         {openEndFrame && bypass.travel === 0 && (
           <Text fontSize="xs" color="status.warn">
-            {manualTravel ? "Close end not set (MK)" : "Travel not calibrated"}: closed is not known yet, so Move to is
-            bounded by max steps.
+            Travel not calibrated (MT): closed is not known yet, so Move to is bounded by max steps.
           </Text>
         )}
         {bandHolds && (

@@ -444,7 +444,7 @@ const BypassSection = memo(({ bypass }: { bypass?: PldBypass }) => {
         <Field label={`Last move end (${bypass.moves_ended ?? 0})`}>
           <TruncatedText text={bypass.last_end} />
         </Field>
-        {/* Firmware 2.13+ only: these are null on older boards. 2.14-ca sets the close end by hand (MK). */}
+        {/* Firmware 2.13+ only: these are null on older boards. */}
         {bypass.travel != null && (
           <Field label="Travel (open → closed)">
             <HStack spacing={1} justify="flex-end" title={bypass.last_travel || undefined}>
@@ -455,7 +455,7 @@ const BypassSection = memo(({ bypass }: { bypass?: PldBypass }) => {
                 </Text>
               ) : (
                 <Badge colorScheme="orange" variant="subtle" fontSize="0.65rem">
-                  {bypass.firmware === "2.14-ca" ? "close end not set (MK)" : "not calibrated"}
+                  not calibrated (MT)
                 </Badge>
               )}
             </HStack>
