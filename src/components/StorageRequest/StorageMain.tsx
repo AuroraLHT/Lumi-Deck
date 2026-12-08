@@ -25,6 +25,8 @@ import useTransportStore from "../../clients/transport";
 import useAuthStore from "../../stores/auth";
 import useExperimentDriverNodeStore from "../../stores/nodes/experimentDriver";
 import useStorageNodeStore from "../../stores/nodes/storage";
+import { DiskAndTiering, FrameIntervalPicker, RecordingPauseAndInterval } from "./RecordingControls";
+import { describeFrameInterval } from "./frameInterval";
 
 interface StorageFormValues {
   project_name: string;
@@ -186,6 +188,13 @@ const StorageMain: React.FC = () => {
   // Show the pending face while waiting, so one click gives one visible change.
   const showsRecording = pendingTarget ?? isStoring;
 
+  // Picked before Record; the node's own value takes over once it is recording.
+  const [startInterval, setStartInterval] = useState(0);
+  // The node refuses a new recording at these levels; say so before the click.
+  const diskRefuses = useStorageNodeStore(
+    (s) => s.state.disk_full || s.state.disk?.level === "critical" || s.state.disk?.level === "frames_off"
+  );
+
   const missingDeps = missingDepsKey ? missingDepsKey.split(",") : [];
   const live = useLiveRecording(isStoring ? recordingName(activePath) : null);
 
@@ -216,6 +225,7 @@ const StorageMain: React.FC = () => {
             rheed_energy_kev: energyKev(data.rheed_energy_kev),
             operator: data.operator.trim() || signedInAs,
             note: data.note.trim() || null,
+            frame_interval_s: startInterval,
             context: {
               source: "lumi-deck storage panel",
               ...(driverProject != null && { project_name: driverProject }),
@@ -303,6 +313,8 @@ const StorageMain: React.FC = () => {
         </Text>
       </HStack>
 
+      {isAvailable && <DiskAndTiering />}
+
       {/* While the node is recording, the name is the node's, not this form's
           -- typing a different one would suggest it could be renamed
           mid-session. */}
@@ -330,6 +342,8 @@ const StorageMain: React.FC = () => {
               ? "The storage node is not on the bus"
               : showsRecording
               ? "Stop the recording"
+              : diskRefuses
+              ? "The disk is critical: the node refuses a new recording"
               : "Start recording"
           }
         >
@@ -342,7 +356,7 @@ const StorageMain: React.FC = () => {
             variant={showsRecording ? "solid" : "outline"}
             leftIcon={<Icon as={showsRecording ? MdStop : MdFiberManualRecord} />}
             isLoading={isBusy}
-            isDisabled={!transport || !isAvailable}
+            isDisabled={!transport || !isAvailable || (!showsRecording && diskRefuses)}
           >
             {showsRecording ? "Stop" : "Record"}
           </Button>
@@ -387,6 +401,15 @@ const StorageMain: React.FC = () => {
             <InputRightAddon>keV</InputRightAddon>
           </InputGroup>
         </VStack>
+
+        {!isStoring && (
+          <Box mt={3}>
+            <Text fontSize="0.65rem" color="text.muted" mb="2px">
+              Frames: {describeFrameInterval(startInterval)} (5 fps cap)
+            </Text>
+            <FrameIntervalPicker value={startInterval} onPick={setStartInterval} />
+          </Box>
+        )}
 
         {/* Who and why go into the file itself (v2), so a recording found later
             says who ran it without growth.db. Fixed once recording starts. */}
@@ -539,6 +562,7 @@ const LiveRecording = ({ summary }: { summary: RecordingSummary | null }) => {
       <Text fontSize="xs" fontWeight="600" color="text.secondary">
         This recording
       </Text>
+      <RecordingPauseAndInterval />
       {summary ? (
         <>
           <Text fontSize="xs" sx={{ fontVariantNumeric: "tabular-nums" }}>

@@ -1,12 +1,19 @@
 import { useMemo } from "react";
 import { Box, Text, useColorMode } from "@chakra-ui/react";
 import { CartesianMarkerProps, DatumValue } from "@nivo/core";
-import { ResponsiveLine, Serie } from "@nivo/line";
+import { CustomLayerProps, ResponsiveLine, Serie } from "@nivo/line";
 
 import { StepInfo } from "../../generated/lumi";
 import useNivoTheme from "../Plotting/nivoTheme";
 import useSeriesPalette, { MAX_SERIES } from "../Plotting/seriesPalette";
 import { xMarker } from "../Plotting/nivoHelpers";
+import { TimeSpan } from "./history";
+
+const SPAN_FILL: Record<TimeSpan["kind"], string> = {
+  paused: "rgba(237, 137, 54, 0.18)",
+  timelapse: "rgba(66, 153, 225, 0.12)",
+  standby: "rgba(159, 122, 234, 0.14)",
+};
 
 export interface TimeLine {
   id: string;
@@ -20,14 +27,16 @@ export interface TimeLine {
  * boxes' intensity, the detector's class scores.
  *
  * The solid line is the frame on screen; the dashed pair brackets the
- * deposition (shutter open to closed). Clicking the curve moves the frame
- * there.
+ * deposition (shutter open to closed). Shading marks what the file kept
+ * less of: paused (orange), time-lapse (blue) and the RHEED gun's standby
+ * (purple). Clicking the curve moves the frame there.
  */
 const RecordingTimeChart = ({
   lines,
   t0,
   cursor,
   deposition,
+  spans = [],
   onSeek,
   yLegend,
   yRange,
@@ -39,6 +48,8 @@ const RecordingTimeChart = ({
   t0: number;
   cursor: number | null;
   deposition: StepInfo | null;
+  /** Stretches to shade, from `recordingSpans`. */
+  spans?: TimeSpan[];
   onSeek: (time: number) => void;
   yLegend: string;
   /** Fixed y limits; auto when left out. */
@@ -76,6 +87,27 @@ const RecordingTimeChart = ({
   if (cursor != null) {
     markers.push(xMarker(cursor - t0, { stroke: theme.text.fill, strokeWidth: 1.5 }));
   }
+
+  const spanLayer = useMemo(
+    () =>
+      function SpanLayer({ xScale, innerHeight }: CustomLayerProps) {
+        const x = xScale as unknown as (v: number) => number;
+        return (
+          <g>
+            {spans.map((span, i) => {
+              const x0 = x(span.start - t0);
+              const x1 = x(span.end - t0);
+              return (
+                <rect key={i} x={x0} y={0} width={Math.max(1, x1 - x0)} height={innerHeight} fill={SPAN_FILL[span.kind]}>
+                  <title>{span.label}</title>
+                </rect>
+              );
+            })}
+          </g>
+        );
+      },
+    [spans, t0]
+  );
 
   if (!data.length) return null;
 
@@ -121,6 +153,7 @@ const RecordingTimeChart = ({
             </Box>
           )}
           markers={markers}
+          layers={["grid", spanLayer, "markers", "axes", "areas", "crosshair", "lines", "points", "slices", "mesh", "legends"]}
           legends={
             data.length > 1
               ? [

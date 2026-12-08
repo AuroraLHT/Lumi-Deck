@@ -26,6 +26,7 @@ import ProcessTimeline from "./ProcessTimeline";
 import RecordingViewer, { RecordingBody } from "./RecordingViewer";
 import RecordingList from "./RecordingList";
 import ChamberLogHistory from "./ChamberLogHistory";
+import { GrowthDetail, GrowthFilter, GrowthList } from "./Growths";
 import { formatTime, STATE_SCHEME } from "./history";
 
 const TABS = ["overview", "measurements", "process", "rheed", "log"] as const;
@@ -53,11 +54,23 @@ const panelStyle = {
  * `?view=recordings` browses the storage archive by file instead: every
  * recording, whether or not a sample's journal names it, and the one being
  * recorded now (`&recording=<name>`).
+ *
+ * `?view=growths` lists the growth records (`&growth=<id>`): a run's layers,
+ * every fire and the recordings that saw it. A sample links to its growths.
  */
 const HistoryPage = () => {
   const [params, setParams] = useSearchParams();
 
-  const byRecording = params.get("view") === "recordings";
+  const view = params.get("view");
+  const byRecording = view === "recordings";
+  const byGrowth = view === "growths";
+  const growthId = numberParam(params.get("growth"));
+  const growthFilter: GrowthFilter = {
+    sampleId: numberParam(params.get("gsample")),
+    kind: params.get("gkind"),
+    outcome: params.get("goutcome"),
+    search: params.get("gq") ?? "",
+  };
   const recordingName = params.get("recording");
   const sampleId = numberParam(params.get("sample"));
   const tab = Math.max(0, TABS.indexOf(params.get("tab") as (typeof TABS)[number]));
@@ -89,6 +102,11 @@ const HistoryPage = () => {
     [update]
   );
 
+  const onGrowthFilter = useCallback(
+    (f: GrowthFilter) => update({ gsample: f.sampleId, gkind: f.kind, goutcome: f.outcome, gq: f.search }, true),
+    [update]
+  );
+
   const detail = useSampleDetail(sampleId);
   const substrates = useSubstrates();
   const sample = detail.data?.sample ?? null;
@@ -112,11 +130,19 @@ const HistoryPage = () => {
           <ButtonGroup size="xs" isAttached variant="outline" w="100%">
             <Button
               flex={1}
-              isActive={!byRecording}
+              isActive={!byRecording && !byGrowth}
               onClick={() => update({ view: null }, true)}
-              aria-pressed={!byRecording}
+              aria-pressed={!byRecording && !byGrowth}
             >
               Samples
+            </Button>
+            <Button
+              flex={1}
+              isActive={byGrowth}
+              onClick={() => update({ view: "growths" }, true)}
+              aria-pressed={byGrowth}
+            >
+              Growths
             </Button>
             <Button
               flex={1}
@@ -128,7 +154,14 @@ const HistoryPage = () => {
             </Button>
           </ButtonGroup>
           <Box flex={1} minH={0}>
-            {byRecording ? (
+            {byGrowth ? (
+              <GrowthList
+                filter={growthFilter}
+                onFilter={onGrowthFilter}
+                selected={growthId}
+                onSelect={(id) => update({ growth: id })}
+              />
+            ) : byRecording ? (
               <RecordingList selected={recordingName} onSelect={(name) => update({ recording: name })} />
             ) : (
               <SampleList
@@ -143,7 +176,22 @@ const HistoryPage = () => {
       </Box>
 
       <Box {...panelStyle} flex={1} minW={0} minH={0} display="flex" flexDirection="column">
-        {byRecording ? (
+        {byGrowth ? (
+          growthId === null ? (
+            <Flex flex={1} align="center" justify="center" p={8}>
+              <Text color="text.muted">Pick a growth to see its layers and fires.</Text>
+            </Flex>
+          ) : (
+            <Box flex={1} minH={0} overflowY="auto">
+              <GrowthDetail
+                key={growthId}
+                growthId={growthId}
+                onOpenSample={(id) => update({ view: null, sample: id })}
+                onOpenRecording={(name) => update({ view: "recordings", recording: name })}
+              />
+            </Box>
+          )
+        ) : byRecording ? (
           recordingName === null ? (
             <Flex flex={1} align="center" justify="center" p={8}>
               <Text color="text.muted">Pick a recording to play it back.</Text>
@@ -179,6 +227,14 @@ const HistoryPage = () => {
               <HStack spacing={3} flexWrap="wrap" rowGap={1}>
                 <Heading size="md">{sample.sample_name ?? `Sample ${sample.sample_id}`}</Heading>
                 <Badge colorScheme={STATE_SCHEME[sample.state ?? ""] ?? "gray"}>{sample.state}</Badge>
+                <Button
+                  size="xs"
+                  variant="outline"
+                  ml="auto"
+                  onClick={() => update({ view: "growths", gsample: sample.sample_id, growth: null })}
+                >
+                  Growths
+                </Button>
               </HStack>
               <Text fontSize="sm" color="text.secondary" mt={0.5}>
                 {substrate?.substrate_name ?? `Substrate ${sample.substrate_id}`}

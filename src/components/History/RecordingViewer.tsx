@@ -32,7 +32,15 @@ import {
 import useSeriesPalette, { MAX_SERIES } from "../Plotting/seriesPalette";
 import IntegrationChart from "./IntegrationChart";
 import SimSpotsLayer from "../Simulation/SimSpotsLayer";
-import { detectionAt, formatDuration, formatTime, nearestFrame, recordingsOf, SampleRecording } from "./history";
+import {
+  detectionAt,
+  formatDuration,
+  formatTime,
+  nearestFrame,
+  recordingSpans,
+  recordingsOf,
+  SampleRecording,
+} from "./history";
 import {
   DetectionChart,
   DetectionOverlay,
@@ -130,6 +138,10 @@ const Player = ({ info, deposition }: { info: RecordingInfo; deposition: SampleR
 
   const frameTimes = info.frame_times ?? [];
   const t0 = info.start ?? frameTimes[0] ?? 0;
+  const spans = useMemo(
+    () => recordingSpans(events.data?.events ?? [], info.end ?? info.frame_times?.[info.frame_times.length - 1] ?? t0),
+    [events.data, info.end, info.frame_times, t0]
+  );
   const frameTime = frameTimes[index] ?? null;
   const shape = info.frame_shape ?? [frame.data?.height ?? 540, frame.data?.width ?? 720];
   const detectionIndex = showDetections ? detectionAt(detections.data, frameTime) : null;
@@ -303,6 +315,7 @@ const Player = ({ info, deposition }: { info: RecordingInfo; deposition: SampleR
             t0={t0}
             cursor={frameTime}
             deposition={deposition}
+            spans={spans}
             onSeek={seek}
           />
         )}
@@ -322,6 +335,7 @@ const Player = ({ info, deposition }: { info: RecordingInfo; deposition: SampleR
                 t0={t0}
                 cursor={frameTime}
                 deposition={deposition}
+                spans={spans}
                 onSeek={seek}
               />
               <Text fontSize="xs" color="text.muted">
@@ -373,6 +387,16 @@ const RecordingHeader = ({ info }: { info: RecordingInfo }) => (
       <Badge variant="outline" fontSize="0.6rem">
         {info.format_version ? `v${info.format_version}` : "v1"}
       </Badge>
+      {info.location && (
+        <Badge
+          variant="subtle"
+          colorScheme={info.location === "archive" ? "purple" : "gray"}
+          fontSize="0.6rem"
+          title={info.folder ?? undefined}
+        >
+          {info.location === "archive" ? "in the archive" : "on the recording disk"}
+        </Badge>
+      )}
       <Text fontSize="xs" color="text.muted">
         {formatTime(info.start)} · {info.n_frames ?? 0} frames ·{" "}
         {formatDuration((info.end ?? 0) - (info.start ?? 0))} · {((info.size_bytes ?? 0) / 1e6).toFixed(0)} MB

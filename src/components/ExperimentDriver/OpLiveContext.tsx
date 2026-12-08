@@ -1,10 +1,10 @@
 import { ReactNode } from "react";
-import { Box, SimpleGrid, Text } from "@chakra-ui/react";
+import { Box, HStack, SimpleGrid, Text } from "@chakra-ui/react";
 
 import useChamberPldStore from "../../stores/chamberPld";
 import useChamberPldNodeStore from "../../stores/nodes/chamberPld";
 import useExperimentDriverNodeStore from "../../stores/nodes/experimentDriver";
-import { BoolBadge, Field, PressureControlBadge, TruncatedText, fmt, fmtTorr } from "../ChamberPld/primitives";
+import { BoolBadge, BypassBandBadge, Field, PressureControlBadge, TruncatedText, fmt, fmtTorr } from "../ChamberPld/primitives";
 import { CATEGORY_READINGS, OpSpec, Reading } from "./opRegistry";
 
 const txt = (v: ReactNode) => <Text fontSize="xs">{v}</Text>;
@@ -137,7 +137,10 @@ const OpLiveContext = ({ op }: { op: OpSpec }) => {
     ),
     pressureSetpoint: (
       <Field label="Setpoint" key="sp">
-        {txt(`${fmtTorr(gas?.pressure_setpoint)}${gas?.pressure_mode ? ` · ${gas.pressure_mode}` : ""}`)}
+        <HStack spacing={1} justify="flex-end" flexWrap="wrap">
+          {txt(`${fmtTorr(gas?.pressure_setpoint)}${gas?.pressure_mode ? ` · ${gas.pressure_mode}` : ""}`)}
+          <BypassBandBadge gas={gas} />
+        </HStack>
       </Field>
     ),
     mask: (

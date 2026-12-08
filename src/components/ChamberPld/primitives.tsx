@@ -237,3 +237,24 @@ export const PressureControlBadge = ({ gas }: { gas: PldGas | null | undefined }
     </Badge>
   );
 };
+
+/**
+ * Where the high regime has the bypass valve: open below 1e-2 Torr, middle to
+ * 3e-2, close to 1e-1. The setpoint is reached only once this reads "steady";
+ * while it turns, the PID holds the lower setpoint. A failed or stopped turn
+ * switches pressure control off. Nothing when band control is not in use.
+ */
+export const BypassBandBadge = ({ gas }: { gas: PldGas | null | undefined }) => {
+  const state = gas?.bypass_band_state;
+  if (!state) return null;
+  const scheme = state.startsWith("steady")
+    ? "green"
+    : state.startsWith("turning") || state.startsWith("settling")
+    ? "blue"
+    : "orange";
+  return (
+    <Badge variant="subtle" colorScheme={scheme} fontSize="0.65rem" textTransform="none" whiteSpace="normal" title={state}>
+      bypass {state}
+    </Badge>
+  );
+};

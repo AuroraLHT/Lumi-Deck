@@ -25,6 +25,7 @@ import {
   TruncatedText,
   fmt,
   fmtTorr,
+  BypassBandBadge,
   PressureControlBadge,
   sortedEntries,
 } from "./primitives";
@@ -377,9 +378,9 @@ const BYPASS_STATE_COLOR: Record<string, string> = {
 
 /**
  * The bypass-valve stepper; only rendered when pld-service has a bypass board.
- * `open_fraction` is the service's own position / open_position -- null until
- * the valve is homed and the open switch position is known, so the panel never
- * guesses the travel or which end closes.
+ * `open_fraction` is the service's own: (position + travel) / travel on
+ * firmware 2.13, position / open_position before -- null until it knows, so the
+ * panel never guesses the travel or which end closes.
  */
 const BypassSection = memo(({ bypass }: { bypass?: PldBypass }) => {
   if (!bypass?.present) return null;
@@ -443,6 +444,63 @@ const BypassSection = memo(({ bypass }: { bypass?: PldBypass }) => {
         <Field label={`Last move end (${bypass.moves_ended ?? 0})`}>
           <TruncatedText text={bypass.last_end} />
         </Field>
+        {/* Firmware 2.13+ only: these are null on older boards. 2.14-ca sets the close end by hand (MK). */}
+        {bypass.travel != null && (
+          <Field label="Travel (open → closed)">
+            <HStack spacing={1} justify="flex-end" title={bypass.last_travel || undefined}>
+              {bypass.travel ? (
+                <Text fontSize="xs">
+                  {bypass.travel} steps
+                  {bypass.close_pos != null && ` · closed at ${bypass.close_pos}`}
+                </Text>
+              ) : (
+                <Badge colorScheme="orange" variant="subtle" fontSize="0.65rem">
+                  {bypass.firmware === "2.14-ca" ? "close end not set (MK)" : "not calibrated (MT)"}
+                </Badge>
+              )}
+            </HStack>
+          </Field>
+        )}
+        {bypass.soft_close != null && (
+          <Field label="Soft close stop">
+            <Text fontSize="xs">{bypass.soft_close ? `${bypass.soft_close} steps` : "off"}</Text>
+          </Field>
+        )}
+        {(bypass.drift != null || bypass.drift_alarm) && (
+          <Field label="Drift at last homing">
+            <HStack spacing={1} justify="flex-end">
+              <Text fontSize="xs">{bypass.drift == null ? "—" : `${bypass.drift} steps`}</Text>
+              {bypass.drift_alarm && (
+                <Badge colorScheme="red" variant="solid" fontSize="0.65rem" title="|drift| over 250 steps">
+                  alarm
+                </Badge>
+              )}
+            </HStack>
+          </Field>
+        )}
+        {bypass.close_alarm && (
+          // A warning only: the close end sits at the switch's edge, so a turn there often touches it.
+          <Field label="Close alarm">
+            <Badge
+              colorScheme="orange"
+              variant="subtle"
+              fontSize="0.65rem"
+              title="The close switch was pressed during a move (normal near the close end); latched until the next MO or MK"
+            >
+              close switch touched
+            </Badge>
+          </Field>
+        )}
+        {bypass.last_alarm && (
+          <Field label="Last alarm">
+            <TruncatedText text={bypass.last_alarm} />
+          </Field>
+        )}
+        {bypass.approach && (
+          <Field label="Move-to approach">
+            <Text fontSize="xs">{bypass.approach}</Text>
+          </Field>
+        )}
       </SimpleGrid>
       {bypass.error && (
         <Text fontSize="xs" color="status.error" mt={1}>
@@ -487,6 +545,11 @@ const GasSection = memo(({ gas }: { gas?: PldGas }) => (
           {fmtTorr(gas?.pressure_setpoint)}
         </Text>
       </Field>
+      {gas?.bypass_band_state && (
+        <Field label="Bypass band">
+          <BypassBandBadge gas={gas} />
+        </Field>
+      )}
       <Field label="Gauge / mode">
         <Text fontSize="xs">
           {gas?.pressure_gauge || "—"} /{" "}

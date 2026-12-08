@@ -31,6 +31,7 @@ export const projectDriverState = (
   laser_power_real: s?.laser_power_real ?? null,
   sequence: s?.sequence ?? null,
   rheed_search: s?.rheed_search ?? null,
+  rheed_standby: s?.rheed_standby ?? null,
   rheed_boxes: s?.rheed_boxes ?? {},
 });
 
@@ -112,6 +113,7 @@ const useExperimentDriverStream = () => {
         pending_confirmation: event.pending_confirmation ?? null,
         current_task: event.current_task ?? null,
         rheed_search: event.rheed_search ?? null,
+        rheed_standby: event.rheed_standby ?? null,
         rheed_boxes: event.rheed_boxes ?? {},
       });
       const result = event.task_result;
