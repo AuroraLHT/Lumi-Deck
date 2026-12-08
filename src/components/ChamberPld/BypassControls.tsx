@@ -23,6 +23,9 @@ import { NumberOp, OpButton, ReplyText, useReply } from "./controlPrimitives";
  * (`travel` is only reported by 2.13, so it marks that frame). 2.7 to 2.11 home
  * at the close end and count up to max_steps.
  *
+ * 2.14-ca sets the close end by hand (MK) instead of calibrating the travel
+ * (MT), so an unset travel there reads "close end not set (MK)".
+ *
  * Move to needs the valve homed; Home, Open fully and
  * Move by work unhomed. All four are off while pld-service has bypass motor
  * movement disabled (`[bypass] motion = 0`, the default while the mechanism is
@@ -58,6 +61,7 @@ const BypassControls = () => {
   const moveMax = openEndFrame ? 0 : maxSteps;
   const moveRange =
     moveMin != null && moveMax != null ? `, ${moveMin}–${moveMax}` : openEndFrame ? ", ≤ 0" : "";
+  const manualTravel = bypass.firmware === "2.14-ca";
   const bandHolds = bandState != null && !controlOff;
   const motionOffTitle = motionOff
     ? "Bypass motor movement is disabled in pld-service ([bypass] motion = 0)."
@@ -126,7 +130,8 @@ const BypassControls = () => {
         )}
         {openEndFrame && bypass.travel === 0 && (
           <Text fontSize="xs" color="status.warn">
-            Travel not calibrated (MT): closed is not known yet, so Move to is bounded by max steps.
+            {manualTravel ? "Close end not set (MK)" : "Travel not calibrated (MT)"}: closed is not known yet, so Move to
+            is bounded by max steps.
           </Text>
         )}
         {bandHolds && (
