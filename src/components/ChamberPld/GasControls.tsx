@@ -4,7 +4,17 @@ import { Box, Button, HStack, Input, Select, Text, VStack } from "@chakra-ui/rea
 import useChamberPldCall from "../../hooks/useChamberPldCall";
 import useChamberPldStore from "../../stores/chamberPld";
 import { BypassBandBadge, Field, pressureControlState } from "./primitives";
-import { Call, NumberOp, OpButton, ReplyText, SwitchOp, TwoNumberOp, operatorTitle, useReply } from "./controlPrimitives";
+import {
+  AnyReply,
+  Call,
+  NumberOp,
+  OpButton,
+  ReplyText,
+  SwitchOp,
+  TwoNumberOp,
+  operatorTitle,
+  useReply,
+} from "./controlPrimitives";
 
 const GAUGE_OPTIONS = [
   { value: "", label: "(auto)" },
@@ -23,54 +33,58 @@ const GAUGE_OPTIONS = [
  * refused, so the gauge picker is advisory, not a regime override. In the high
  * regime the bypass valve turns by band; its state shows under the row.
  */
-const SetPressureRow = ({ call, controlOff }: { call: Call; controlOff: boolean }) => {
+const SetPressureRow = ({
+  call,
+  controlOff,
+  onReply,
+}: {
+  call: Call;
+  controlOff: boolean;
+  onReply: (reply: AnyReply | null) => void;
+}) => {
   const [torr, setTorr] = useState("");
   const [gauge, setGauge] = useState("");
-  const [reply, setReply] = useReply();
   const n = Number(torr);
   const valid = torr.trim() !== "" && Number.isFinite(n);
   return (
-    <VStack align="stretch" spacing="1px">
-      <HStack spacing={1}>
-        <Input
-          size="xs"
-          type="number"
-          w="76px"
-          aria-label="Pressure setpoint"
-          placeholder="Torr"
-          isDisabled={controlOff}
-          value={torr}
-          onChange={(e) => setTorr(e.target.value)}
-        />
-        <Select size="xs" w="90px" aria-label="Gauge" isDisabled={controlOff} value={gauge} onChange={(e) => setGauge(e.target.value)}>
-          {GAUGE_OPTIONS.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </Select>
-        <Button
-          size="xs"
-          isLoading={call.busy}
-          isDisabled={!call.canOperate || !valid || controlOff}
-          title={operatorTitle(call, controlOff ? "Turn pressure control on first" : undefined)}
-          onClick={() =>
-            call
-              .run((c) =>
-                c.set_pressure({
-                  torr: n,
-                  gauge: gauge as "" | "IG1" | "CDG10" | "CDG11",
-                  wait: false,
-                })
-              )
-              .then((r) => setReply(r ?? null))
-          }
-        >
-          Set
-        </Button>
-      </HStack>
-      <ReplyText reply={reply} />
-    </VStack>
+    <HStack spacing={1}>
+      <Input
+        size="xs"
+        type="number"
+        w="76px"
+        aria-label="Pressure setpoint"
+        placeholder="Torr"
+        isDisabled={controlOff}
+        value={torr}
+        onChange={(e) => setTorr(e.target.value)}
+      />
+      <Select size="xs" w="90px" aria-label="Gauge" isDisabled={controlOff} value={gauge} onChange={(e) => setGauge(e.target.value)}>
+        {GAUGE_OPTIONS.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </Select>
+      <Button
+        size="xs"
+        isLoading={call.busy}
+        isDisabled={!call.canOperate || !valid || controlOff}
+        title={operatorTitle(call, controlOff ? "Turn pressure control on first" : undefined)}
+        onClick={() =>
+          call
+            .run((c) =>
+              c.set_pressure({
+                torr: n,
+                gauge: gauge as "" | "IG1" | "CDG10" | "CDG11",
+                wait: false,
+              })
+            )
+            .then((r) => onReply(r ?? null))
+        }
+      >
+        Set
+      </Button>
+    </HStack>
   );
 };
 
@@ -82,6 +96,9 @@ const GasFields = () => {
   const call = useChamberPldCall();
   const gas = useChamberPldStore((s) => s.chamber?.gas);
   const controlState = pressureControlState(gas);
+  // Control and setpoint replies are long: on their own line, not beside the
+  // control, where they squeeze the field label into a narrow column.
+  const [reply, setReply] = useReply();
 
   return (
       <VStack align="stretch" spacing={2}>
@@ -102,11 +119,13 @@ const GasFields = () => {
             // On from armed onward: `pressure_control` alone is only true while regulating.
             checked={controlState != null && controlState !== "off"}
             op={(c, on) => c.set_pressure_control({ on })}
+            onReply={setReply}
           />
         </Field>
         <Field label="Pressure setpoint">
-          <SetPressureRow call={call} controlOff={controlState === "off"} />
+          <SetPressureRow call={call} controlOff={controlState === "off"} onReply={setReply} />
         </Field>
+        <ReplyText reply={reply} align="right" />
         {/* Its own row: a long band state beside the setpoint squeezes the label. */}
         <Box textAlign="right">
           <BypassBandBadge gas={gas} />

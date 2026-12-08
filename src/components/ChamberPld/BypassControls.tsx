@@ -140,8 +140,8 @@ const BypassControls = () => {
           </Text>
         )}
         {bypass.close_alarm && (
-          <Text fontSize="xs" color="status.error">
-            Close alarm: the close switch was pressed during a move (latched until the next open-fully or MK).
+          <Text fontSize="xs" color="status.warn">
+            Close switch touched during a move (normal near the close end); clears at the next open-fully or MK.
           </Text>
         )}
         {bypass.drift_alarm && (

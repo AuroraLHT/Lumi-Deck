@@ -479,9 +479,15 @@ const BypassSection = memo(({ bypass }: { bypass?: PldBypass }) => {
           </Field>
         )}
         {bypass.close_alarm && (
+          // A warning only: the close end sits at the switch's edge, so a turn there often touches it.
           <Field label="Close alarm">
-            <Badge colorScheme="red" variant="solid" fontSize="0.65rem" title="The close switch was pressed during a move; latched until the next MO or MK">
-              close switch hit
+            <Badge
+              colorScheme="orange"
+              variant="subtle"
+              fontSize="0.65rem"
+              title="The close switch was pressed during a move (normal near the close end); latched until the next MO or MK"
+            >
+              close switch touched
             </Badge>
           </Field>
         )}
