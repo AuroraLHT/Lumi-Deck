@@ -2,7 +2,7 @@ import { Badge, HStack, Text, VStack } from "@chakra-ui/react";
 
 import useChamberPldCall from "../../hooks/useChamberPldCall";
 import useChamberPldStore from "../../stores/chamberPld";
-import { Field, Section } from "./primitives";
+import { Field, Section, pressureControlState } from "./primitives";
 import { NumberOp, OpButton, ReplyText, useReply } from "./controlPrimitives";
 
 /**
@@ -23,11 +23,15 @@ import { NumberOp, OpButton, ReplyText, useReply } from "./controlPrimitives";
  * (`travel` is only reported by 2.13, so it marks that frame). 2.7 to 2.11 home
  * at the close end and count up to max_steps.
  *
+ * 2.14-ca sets the close end by hand (MK) rather than calibrating it, so an
+ * unset travel there reads "close end not set", not "not calibrated".
+ *
  * Move to needs the valve homed; Home, Open fully and
  * Move by work unhomed. All four are off while pld-service has bypass motor
  * movement disabled (`[bypass] motion = 0`, the default while the mechanism is
- * redesigned): they are greyed out then, as in pld-gui. Stop, Speed and
- * Release still work. Move by empties its field once sent, so a double click
+ * redesigned), and while pressure control turns the valve by band (pld-service
+ * refuses manual moves then): they are greyed out, as in pld-gui. Stop, Speed
+ * and Release still work. Move by empties its field once sent, so a double click
  * can't move twice as far.
  *
  * Every reply goes to one full-width line at the bottom rather than under its
@@ -41,6 +45,8 @@ const BypassControls = () => {
   const motorsStopped = useChamberPldStore((s) => Boolean(s.chamber?.motion?.motors_stopped));
   // Pressure control turns the valve by band in the high regime; manual moves are refused meanwhile.
   const bandState = useChamberPldStore((s) => s.chamber?.gas?.bypass_band_state || null);
+  // Only while control is on: a failed turn switches it off, and its last state must not lock the valve.
+  const controlOff = useChamberPldStore((s) => pressureControlState(s.chamber?.gas) === "off");
   const [reply, setReply] = useReply();
 
   if (!bypass?.present) return null;
@@ -55,7 +61,14 @@ const BypassControls = () => {
   const moveMax = openEndFrame ? 0 : maxSteps;
   const moveRange =
     moveMin != null && moveMax != null ? `, ${moveMin}–${moveMax}` : openEndFrame ? ", ≤ 0" : "";
-  const motionOffTitle = motionOff ? "Bypass motor movement is disabled in pld-service ([bypass] motion = 0)." : undefined;
+  const manualTravel = bypass.firmware === "2.14-ca"; // close end set by hand (MK), not calibrated
+  const bandHolds = bandState != null && !controlOff;
+  const motionOffTitle = motionOff
+    ? "Bypass motor movement is disabled in pld-service ([bypass] motion = 0)."
+    : bandHolds
+    ? "Pressure control is turning the valve by band; turn pressure control off to move it by hand."
+    : undefined;
+  const locked = motionOff || bandHolds;
 
   return (
     <Section title="Bypass valve">
@@ -75,7 +88,7 @@ const BypassControls = () => {
           <HStack spacing={1} justify="flex-end">
             <OpButton
               call={call}
-              isDisabled={motionOff}
+              isDisabled={locked}
               title={
                 motionOffTitle ??
                 (openEndFrame
@@ -89,7 +102,7 @@ const BypassControls = () => {
             </OpButton>
             <OpButton
               call={call}
-              isDisabled={motionOff}
+              isDisabled={locked}
               title={motionOffTitle ?? "Run to the open switch; this also measures the open position."}
               op={(c) => c.bypass_open_fully({ wait: false })}
               onReply={setReply}
@@ -115,12 +128,13 @@ const BypassControls = () => {
         )}
         {openEndFrame && bypass.travel === 0 && (
           <Text fontSize="xs" color="status.warn">
-            Travel not calibrated: closed is not known yet, so Move to is bounded by max steps.
+            {manualTravel ? "Close end not set (MK)" : "Travel not calibrated"}: closed is not known yet, so Move to is
+            bounded by max steps.
           </Text>
         )}
-        {bandState && (
+        {bandHolds && (
           <Text fontSize="xs" color="status.warn">
-            Pressure control has the valve ({bandState}): manual moves are refused until it is off.
+            Pressure control has the valve ({bandState}): manual moves are off until it is off.
           </Text>
         )}
         {bypass.close_alarm && (
@@ -142,7 +156,7 @@ const BypassControls = () => {
             action="Move"
             step={1}
             integer
-            isDisabled={motionOff}
+            isDisabled={locked}
             title={motionOffTitle}
             min={moveMin}
             max={moveMax}
@@ -158,7 +172,7 @@ const BypassControls = () => {
             action="Move"
             step={1}
             integer
-            isDisabled={motionOff}
+            isDisabled={locked}
             title={motionOffTitle}
             min={maxSteps != null ? -maxSteps : null}
             max={maxSteps}
