@@ -10,6 +10,7 @@ import {
   Button,
   VStack,
   FormErrorMessage,
+  Text,
 } from "@chakra-ui/react";
 import useRheedCameraConfig from "../../hooks/useRheedCameraConfig";
 import { useForm } from "react-hook-form";
@@ -29,7 +30,7 @@ const CameraConfigModal = ({
   isCameraConfig,
   setIsCameraConfig,
 }: CameraConfigModalProps) => {
-  const { cameraConfig, updateCameraConfig } = useRheedCameraConfig(isCameraConfig);
+  const { cameraConfig, updateCameraConfig, status } = useRheedCameraConfig(isCameraConfig);
 
   const {
     register,
@@ -82,10 +83,12 @@ const CameraConfigModal = ({
                 <FormLabel>Gain</FormLabel>
                 <Input
                   type="number"
+                  step={1}
                   placeholder="Enter gain value (0-240)"
                   {...register("gain", {
                     required: "Gain is required",
                     valueAsNumber: true,
+                    validate: (v) => Number.isInteger(v) || "Gain is a whole number",
                     min: {
                       value: 0,
                       message: "Gain must be positive",
@@ -101,9 +104,15 @@ const CameraConfigModal = ({
                 </FormErrorMessage>
               </FormControl>
 
-              <Button type="submit" colorScheme="blue" mr={3}>
+              <Button type="submit" colorScheme="blue" mr={3} isLoading={status.kind === "saving"}>
                 Save Changes
               </Button>
+              {status.kind === "saved" && (
+                <Text fontSize="sm" color="green.500">Applied</Text>
+              )}
+              {status.kind === "error" && (
+                <Text fontSize="sm" color="red.500" role="alert">{status.message}</Text>
+              )}
             </VStack>
           </form>
         </ModalBody>
