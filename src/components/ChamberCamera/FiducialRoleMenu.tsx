@@ -48,21 +48,23 @@ const CUSTOM = "\u0000custom";
  * (`RoleMap.known`, e.g. `mask-center`). Those are offered as a pick list, with
  * the node's own description as the hint, because a typo in one is a role
  * nothing ever reads; free text stays behind "Other..." for custom labels. A
- * predefined role with no working marker is flagged here and on the toolbar
- * button, since it means some automation cannot run.
+ * required one with no working marker is flagged here and on the toolbar
+ * button, since it means some automation cannot run; the optional ones (the
+ * holder screws, the beam line) are only listed as unassigned.
  *
  * Kept in a popover instead of inline in the toolbar because tagging is a
  * once-per-setup act, while the toolbar it hangs off is used every time
  * anybody draws anything.
  */
 const FiducialRoleMenu = ({ markers }: Props) => {
-  const { entries, dangling, known, unmet } = useFiducialRoles();
+  const { entries, dangling, known, unmet, untagged } = useFiducialRoles();
   const { setRole, removeRole } = useFiducialRoleControl();
   const selectedMarkerId = useFiducialUIStore((s) => s.selectedMarkerId);
 
   const [role, setRoleName] = useState("");
   // Null means "the default pick": the first predefined role still needing a
-  // marker, so opening the menu to fix a flagged role needs no extra click.
+  // marker, required ones first, so opening the menu to fix a flagged role needs
+  // no extra click.
   const [choice, setChoice] = useState<string | null>(null);
   // Empty means "follow the selection" -- picking a marker in the toolbar is
   // the natural way to say which one you are about to tag, so the select
@@ -94,7 +96,7 @@ const FiducialRoleMenu = ({ markers }: Props) => {
   const pick =
     known.length === 0
       ? CUSTOM
-      : choice ?? (unmet[0] ?? knownNames[0]);
+      : choice ?? (unmet[0] ?? untagged[0] ?? knownNames[0]);
   const isCustom = pick === CUSTOM;
   const trimmed = isCustom ? role.trim() : pick;
   const hint = known.find((spec) => spec.role === pick)?.doc;
@@ -116,7 +118,7 @@ const FiducialRoleMenu = ({ markers }: Props) => {
     try {
       await setRole(trimmed, targetId);
       setRoleName("");
-      // Back to the default, which now moves on to the next unmet role.
+      // Back to the default, which now moves on to the next untagged role.
       if (!isCustom) setChoice(null);
     } catch (err) {
       setError(errorText(err));
@@ -227,12 +229,19 @@ const FiducialRoleMenu = ({ markers }: Props) => {
               .filter((name) => !(name in assigned))
               .map((name) => (
                 <HStack key={name} spacing={2} fontSize="xs">
-                  <Badge colorScheme="orange" variant="subtle" textTransform="none">
+                  <Badge
+                    colorScheme={unmet.includes(name) ? "orange" : "gray"}
+                    variant="subtle"
+                    textTransform="none"
+                    title={known.find((spec) => spec.role === name)?.doc}
+                  >
                     {name}
                   </Badge>
-                  <Text flex="1" color="status.warn">
+                  <Text flex="1" color={unmet.includes(name) ? "status.warn" : "text.muted"}>
                     unassigned
-                    <Icon as={LuAlertTriangle} ml={1} verticalAlign="text-bottom" />
+                    {unmet.includes(name) && (
+                      <Icon as={LuAlertTriangle} ml={1} verticalAlign="text-bottom" />
+                    )}
                   </Text>
                 </HStack>
               ))}

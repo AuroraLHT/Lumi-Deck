@@ -89,13 +89,15 @@ export const useFiducialRoles = () => {
       else dangling.push(role);
     }
 
-    // A predefined role with no working marker behind it -- never assigned, or
+    // A required role with no working marker behind it -- never assigned, or
     // pointing at one that is gone -- is a piece of automation that cannot
     // run (mask auto-alignment stalls waiting for `mask-center`), so it is
-    // counted separately from a broken custom role, which only costs a label.
-    const unmet = known
-      .map((spec) => spec.role)
-      .filter((role) => !(role in roles) || !existing.has(roles[role]));
+    // counted separately from a broken custom role, which only costs a label,
+    // and from an optional predefined one (the holder screws, the beam line),
+    // which nothing waits for. A node from before `required` sends only
+    // required ones.
+    const untagged = known.filter(({ role }) => !(role in roles) || !existing.has(roles[role]));
+    const unmet = untagged.filter((spec) => spec.required !== false).map((spec) => spec.role);
 
     return {
       /** `[role, marker_id]` pairs, role-name order. */
@@ -106,8 +108,10 @@ export const useFiducialRoles = () => {
       dangling,
       /** The node's predefined roles, in the order it lists them. */
       known,
-      /** Predefined role names that are unassigned or dangling. */
+      /** Required role names that are unassigned or dangling. */
       unmet,
+      /** The same for every predefined role, optional ones included. */
+      untagged: untagged.map((spec) => spec.role),
       isLoading,
       error,
     };
