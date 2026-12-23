@@ -17,10 +17,15 @@ import PldStreamBanner from "./PldStreamBanner";
  *
  * Under --use-legacy-mi-mode, chamber.pld carries no state at all, so this
  * falls back to the CSV log exactly as before.
+ *
+ * The axis reaches the heater's own limit until somebody sets another: a person
+ * can change that limit in pld-service.
  */
 const RealTimeTemperature = () => {
   const [rangeMin, setRangeMin] = useState<RangeValue>(0);
-  const [rangeMax, setRangeMax] = useState<RangeValue>(1000);
+  const heaterLimit = useChamberPldSeriesStore((s) => s.rows[s.rows.length - 1]?.heater_limit);
+  const [chosenMax, setRangeMax] = useState<RangeValue | null>(null);
+  const rangeMax = chosenMax ?? (heaterLimit || 1000);
   const [windowSize, setWindowSize] = useState(10 * 60 * 1000);
 
   const driver = useChamberPldNodeStore((s) => s.state.driver);

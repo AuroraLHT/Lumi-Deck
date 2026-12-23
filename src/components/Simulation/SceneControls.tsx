@@ -24,7 +24,7 @@ import {
 } from "@chakra-ui/react";
 import { LuPlus, LuRotateCcw, LuX } from "react-icons/lu";
 
-import { Reconstruction } from "../../generated/lumi";
+import { Facet, Reconstruction } from "../../generated/lumi";
 import useRheedSimStore, {
   DEFAULT_SCENE,
   Index3,
@@ -154,6 +154,73 @@ const ReconstructionRow = ({
     </Box>
   );
 };
+
+/** One side face of the islands: its plane, and how strong and how large it is. */
+const FacetRow = ({
+  value,
+  onChange,
+  onRemove,
+}: {
+  value: Facet;
+  onChange: (f: Facet) => void;
+  onRemove: () => void;
+}) => {
+  const name = formatIndex(value.normal as Index3, "()");
+  return (
+    <Box borderWidth="1px" borderColor="panel.border" borderRadius="md" p={2}>
+      <HStack align="start" spacing={1}>
+        <Box flex={1} minW={0}>
+          <IndexField
+            label="Facet plane (hkl)"
+            help="The face's outward plane, in the structure's cell. It must point up from the surface."
+            value={value.normal as Index3}
+            brackets="()"
+            onChange={(normal) => onChange({ ...value, normal })}
+          />
+        </Box>
+        <IconButton
+          aria-label={`Remove the ${name} facet`}
+          icon={<Icon as={LuX} />}
+          size="xs"
+          variant="ghost"
+          onClick={onRemove}
+        />
+      </HStack>
+      <SimpleGrid columns={2} spacing={2} mt={2}>
+        <NumField
+          label="Strength"
+          help="Brightness against the islands' transmission spots."
+          value={value.strength ?? 1}
+          onChange={(n) => n !== null && onChange({ ...value, strength: n })}
+          min={0}
+          max={10}
+          step={0.1}
+          precision={2}
+        />
+        <NumField
+          label="Size"
+          unit="nm"
+          help="Sets the rods' width. Empty is the island size."
+          value={value.size_nm ?? null}
+          onChange={(n) => onChange({ ...value, size_nm: n })}
+          nullable
+          placeholder="Island"
+          min={0.5}
+          max={1000}
+          step={1}
+        />
+      </SimpleGrid>
+    </Box>
+  );
+};
+
+const MAX_FACETS = 8;
+
+/** A low-index plane that faces up from the surface without being it, to start from. */
+const likelyFacet = (normal: Index3): Index3 =>
+  ([[0, 0, 1], [1, 0, 0], [0, 1, 0], [1, 1, 1]] as Index3[]).find(
+    (f) => f.reduce((d, n, i) => d + n * normal[i], 0) > 0 && !sameIndex(f, normal)
+  ) ?? [1, 1, 1];
 
 /**
  * The scene: what crystal, cut and turned how, under what beam, with what
@@ -438,11 +505,81 @@ const SceneControls = ({ terminations }: { terminations: string[] }) => {
           <NumField
             label="Island size"
             unit="nm"
-            help="Transmission spots are 2π / this wide."
+            help="Along the surface. Transmission spots are 2π / this wide."
             value={scene.morphology.island_nm}
             onChange={(n) => n !== null && setMorph({ island_nm: n })}
             min={0.5}
             max={1000}
+            step={1}
+          />
+          <NumField
+            label="Island height"
+            unit="nm"
+            help="Islands lower than they are wide draw their spots out vertically. Empty is the island size."
+            value={scene.morphology.island_height_nm}
+            onChange={(n) => setMorph({ island_height_nm: n })}
+            nullable
+            placeholder="Size"
+            min={0.2}
+            max={1000}
+            step={0.5}
+          />
+        </SimpleGrid>
+        <Box>
+          <HStack justify="space-between" mb={1}>
+            <FormLabel fontSize="xs" color="text.secondary" m={0}>
+              Island facets
+            </FormLabel>
+            <Button
+              size="xs"
+              variant="outline"
+              leftIcon={<Icon as={LuPlus} />}
+              isDisabled={scene.morphology.facets.length >= MAX_FACETS}
+              onClick={() =>
+                setMorph({
+                  facets: [
+                    ...scene.morphology.facets,
+                    { normal: likelyFacet(scene.normal), strength: 1, size_nm: null },
+                  ],
+                })
+              }
+            >
+              Add
+            </Button>
+          </HStack>
+          {scene.morphology.facets.length === 0 ? (
+            <Text fontSize="xs" color="text.muted">
+              None. A facet adds inclined rods through the transmission spots; one facet tilts one way.
+            </Text>
+          ) : (
+            <VStack align="stretch" spacing={2}>
+              {scene.morphology.facets.map((f, i) => (
+                <FacetRow
+                  key={i}
+                  value={f}
+                  onChange={(next) =>
+                    setMorph({ facets: scene.morphology.facets.map((x, k) => (k === i ? next : x)) })
+                  }
+                  onRemove={() => setMorph({ facets: scene.morphology.facets.filter((_, k) => k !== i) })}
+                />
+              ))}
+              {scene.morphology.islands === 0 && (
+                <Text fontSize="xs" color="status.warn">
+                  Facets belong to the islands: set 3D islands above 0 to see them.
+                </Text>
+              )}
+            </VStack>
+          )}
+        </Box>
+        <SimpleGrid columns={2} spacing={2}>
+          <NumField
+            label="Inner potential"
+            unit="V"
+            help="Refracts the beam in and out of the crystal: the maxima along a streak move towards the shadow edge, the rods stay. 0 is none; oxides are about 10–20 V."
+            value={scene.morphology.inner_potential_v}
+            onChange={(n) => n !== null && setMorph({ inner_potential_v: n })}
+            min={0}
+            max={50}
             step={1}
           />
           <NumField
@@ -455,6 +592,43 @@ const SceneControls = ({ terminations }: { terminations: string[] }) => {
             max={1000}
             step={1}
           />
+        </SimpleGrid>
+        <NumField
+          label="Roughness β"
+          help="Each further layer covers this share of the one below. Weakens a rod between its Bragg points."
+          value={scene.morphology.roughness_beta}
+          onChange={(n) => n !== null && setMorph({ roughness_beta: n })}
+          min={0}
+          max={0.95}
+          step={0.05}
+          precision={2}
+          slider={[0, 0.95]}
+        />
+        <SimpleGrid columns={2} spacing={2}>
+          <NumField
+            label="Depth"
+            unit="cells"
+            help="Unit cells below the surface that scatter together; a fraction mixes the two whole numbers beside it. Empty is as deep as the mean free path reaches."
+            value={scene.morphology.layers}
+            onChange={(n) => setMorph(n === null ? { layers: null, layers_sigma: 0 } : { layers: n })}
+            nullable
+            placeholder="Auto"
+            min={1}
+            max={500}
+            step={1}
+          />
+          {scene.morphology.layers !== null && (
+            <NumField
+              label="Depth spread"
+              unit="cells"
+              help="Standard deviation of the depth over the film."
+              value={scene.morphology.layers_sigma}
+              onChange={(n) => n !== null && setMorph({ layers_sigma: n })}
+              min={0}
+              max={100}
+              step={0.5}
+            />
+          )}
         </SimpleGrid>
         <NumField
           label="Debye–Waller B"

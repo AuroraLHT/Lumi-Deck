@@ -15,7 +15,7 @@ export type Index3 = [number, number, number];
 export type SpotKind = RheedSpot["kind"];
 export type IntensityScale = NonNullable<RheedJpegRequest["scale"]>;
 
-export const SPOT_KINDS: SpotKind[] = ["rod", "fractional", "streak_max", "bulk"];
+export const SPOT_KINDS: SpotKind[] = ["rod", "fractional", "streak_max", "bulk", "facet"];
 
 /**
  * The scene being simulated: what the Simulation page edits and what the
@@ -39,7 +39,7 @@ export interface SimScene {
   termination: number | null;
   reconstructions: Reconstruction[];
   beam: Required<Omit<BeamSpec, "energy_kev">> & { energy_kev: number | null };
-  morphology: Required<Omit<Morphology, "layers">>;
+  morphology: Required<Morphology>;
   render: Required<Omit<RenderSpec, "seed">>;
   scale: IntensityScale;
 }
@@ -52,7 +52,19 @@ export const DEFAULT_SCENE: SimScene = {
   termination: null,
   reconstructions: [],
   beam: { energy_kev: null, incidence_deg: 1.89, divergence_mrad: 0.3, shift_y_mm: 0, shift_z_mm: 0 },
-  morphology: { terrace_nm: 50, islands: 0, island_nm: 5, mean_free_path_nm: 10, debye_waller_b: 0.5 },
+  morphology: {
+    terrace_nm: 50,
+    islands: 0,
+    island_nm: 5,
+    island_height_nm: null,
+    facets: [],
+    mean_free_path_nm: 10,
+    debye_waller_b: 0.5,
+    inner_potential_v: 0,
+    layers: null,
+    layers_sigma: 0,
+    roughness_beta: 0,
+  },
   render: { background: 0.03, blur_px: 1, direct_beam: true, noise_counts: 0 },
   scale: "sqrt",
 };
@@ -171,7 +183,12 @@ const useRheedSimStore = create<RheedSimStore>()(
     }),
     {
       name: "lumi-rheed-sim",
-      version: 1,
+      version: 2,
+      // Version 2 added the facet spots: shown, as every kind is to begin with.
+      migrate: (persisted, version) => {
+        const p = persisted as Partial<RheedSimStore>;
+        return version < 2 && p.shownKinds ? { ...p, shownKinds: [...p.shownKinds, "facet"] } : p;
+      },
       // A snapshot is a blob URL, gone after a reload; and without one, a
       // restored "snapshot" source would show nothing.
       partialize: (s) => ({

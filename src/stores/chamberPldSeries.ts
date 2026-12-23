@@ -18,6 +18,8 @@ export interface PldSeriesRow {
   heater_temperature: number | null;
   /** Null when the PID is off: the setpoint field then reflects whatever it was last set to, not a live target. */
   heater_temperature_setpoint: number | null;
+  /** The heater's trip point, as pld-service has it set. */
+  heater_limit: number | null;
   pressures_ig1: number | null;
   pressures_cdg10: number | null;
   pressures_cdg11: number | null;
@@ -39,6 +41,7 @@ export const toSeriesRow = (state: PldChamberState): PldSeriesRow => ({
   time: state.time ?? Date.now() / 1000,
   heater_temperature: state.heater?.temperature ?? null,
   heater_temperature_setpoint: state.heater?.pid_on ? state.heater?.temperature_setpoint ?? null : null,
+  heater_limit: state.limits?.heater_max_celsius ?? null,
   // ig1_on/ig3_on false means the filament is off, not that the last reading
   // is stale -- nulled here so the chart does not plot a frozen pre-off value.
   pressures_ig1: state.pressures?.ig1_on ? state.pressures?.ig1 ?? null : null,
