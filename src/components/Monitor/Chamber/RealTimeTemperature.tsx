@@ -23,7 +23,7 @@ import PldStreamBanner from "./PldStreamBanner";
  */
 const RealTimeTemperature = () => {
   const [rangeMin, setRangeMin] = useState<RangeValue>(0);
-  const heaterLimit = useChamberPldNodeStore((s) => s.state.limits?.heater_max_celsius);
+  const heaterLimit = useChamberPldSeriesStore((s) => s.rows[s.rows.length - 1]?.heater_limit);
   const [chosenMax, setRangeMax] = useState<RangeValue | null>(null);
   const rangeMax = chosenMax ?? (heaterLimit || 1000);
   const [windowSize, setWindowSize] = useState(10 * 60 * 1000);
