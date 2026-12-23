@@ -32,14 +32,17 @@ const RTVToolBarMenu: React.FC<RTVToolBarMenuProps> = ({ RangeMin, onRangeMinCha
     }
   };
 
+  // Only the fields that were edited: a range the plot chose itself (the
+  // temperature plot follows the heater limit) must not be pinned at its
+  // current value just because the window size was changed.
   const handleUpdate = () => {
-    const windowSize = Number(inputWindowSizeRef.current?.value || 20) * 1000;
-    const rangeMin = handleRangeChange(inputRangeMinRef.current?.value || "auto");
-    const rangeMax = handleRangeChange(inputRangeMaxRef.current?.value || "auto");
+    const windowText = inputWindowSizeRef.current?.value ?? "";
+    const minText = inputRangeMinRef.current?.value ?? "";
+    const maxText = inputRangeMaxRef.current?.value ?? "";
 
-    onWindowSizeChange(windowSize);
-    onRangeMinChange(rangeMin);
-    onRangeMaxChange(rangeMax);
+    if (windowText !== (WindowSize / 1000).toString()) onWindowSizeChange(Number(windowText || 20) * 1000);
+    if (minText !== RangeMin.toString()) onRangeMinChange(handleRangeChange(minText || "auto"));
+    if (maxText !== RangeMax.toString()) onRangeMaxChange(handleRangeChange(maxText || "auto"));
   };
 
   return (

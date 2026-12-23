@@ -216,11 +216,29 @@ const FacetRow = ({
 
 const MAX_FACETS = 8;
 
-/** A low-index plane that faces up from the surface without being it, to start from. */
-const likelyFacet = (normal: Index3): Index3 =>
-  ([[0, 0, 1], [1, 0, 0], [0, 1, 0], [1, 1, 1]] as Index3[]).find(
+/**
+ * Every plane with indices in -1..1, lowest first and positive before
+ * negative: (0 0 1), (1 0 0), ... (1 1 1), (-1 1 1) ... -- enough that each
+ * surface has more than MAX_FACETS that face up from it.
+ */
+const FACET_CANDIDATES: Index3[] = (() => {
+  const all: Index3[] = [];
+  for (const h of [0, 1, -1]) for (const k of [0, 1, -1]) for (const l of [0, 1, -1]) all.push([h, k, l]);
+  const weight = (f: Index3) => f.reduce((s, n) => s + Math.abs(n), 0) * 10 + f.filter((n) => n < 0).length;
+  return all.filter((f) => f.some((n) => n !== 0)).sort((a, b) => weight(a) - weight(b) || b[2] - a[2]);
+})();
+
+/**
+ * A low-index plane that faces up from the surface without being it, to start
+ * from, and not one already listed: the node does not merge two identical
+ * facets, it returns their spots more than once.
+ */
+const likelyFacet = (normal: Index3, taken: Index3[]): Index3 => {
+  const up = FACET_CANDIDATES.filter(
     (f) => f.reduce((d, n, i) => d + n * normal[i], 0) > 0 && !sameIndex(f, normal)
-  ) ?? [1, 1, 1];
+  );
+  return up.find((f) => !taken.some((t) => sameIndex(t, f))) ?? up[0] ?? [1, 1, 1];
+};
 
 /**
  * The scene: what crystal, cut and turned how, under what beam, with what
@@ -539,7 +557,14 @@ const SceneControls = ({ terminations }: { terminations: string[] }) => {
                 setMorph({
                   facets: [
                     ...scene.morphology.facets,
-                    { normal: likelyFacet(scene.normal), strength: 1, size_nm: null },
+                    {
+                      normal: likelyFacet(
+                        scene.normal,
+                        scene.morphology.facets.map((f) => f.normal as Index3)
+                      ),
+                      strength: 1,
+                      size_nm: null,
+                    },
                   ],
                 })
               }

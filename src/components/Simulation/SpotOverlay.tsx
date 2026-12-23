@@ -2,7 +2,7 @@ import { useId } from "react";
 
 import { RheedSimMeta, RheedSpot } from "../../generated/lumi";
 import { SpotKind } from "../../stores/rheedSim";
-import { useKindColors } from "./spotKinds";
+import { isDashedKind, useKindColors } from "./spotKinds";
 
 const HALO = "rgba(0, 0, 0, 0.65)";
 
@@ -172,9 +172,11 @@ const SpotOverlay = ({
         </g>
       )}
 
-      {spots.map((s) => {
+      {spots.map((s, i) => {
         const isHovered = hovered === s;
-        const key = `${s.kind}:${s.label}:${s.x_px.toFixed(1)}:${s.y_px.toFixed(1)}`;
+        // The index too: the node can return one spot twice (two identical
+        // facets did), and a repeated key leaves stale rings and labels behind.
+        const key = `${s.kind}:${s.label}:${s.x_px.toFixed(1)}:${s.y_px.toFixed(1)}:${i}`;
         return (
           <g
             key={key}
@@ -192,6 +194,7 @@ const SpotOverlay = ({
               fill="none"
               stroke={colors[s.kind]}
               strokeWidth={isHovered ? 3 : 2}
+              strokeDasharray={isDashedKind(s.kind) ? "3 2" : undefined}
               vectorEffect="non-scaling-stroke"
             />
             {labels?.has(s) && (
