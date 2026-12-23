@@ -18,9 +18,16 @@ export const KIND_HELP: Record<SpotKind, string> = {
 };
 
 /**
+ * Facets share the bulk spots' colour (below), so their rings are dashed: drawn
+ * on the overlay as an SVG dash, and on the legend and table markers as a
+ * dashed border.
+ */
+export const isDashedKind = (kind: SpotKind) => kind === "facet";
+
+/**
  * One colour per spot kind, in the palette's fixed order: rod is always series 1. The
  * palette has four, so facets share the bulk spots' colour: both are the islands', and
- * a facet's label names its plane.
+ * a facet's ring is dashed and its label names its plane.
  */
 export const useKindColors = (): Record<SpotKind, string> => {
   const palette = useSeriesPalette();

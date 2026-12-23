@@ -2,7 +2,7 @@ import { Box, Table, Tbody, Td, Text, Th, Thead, Tr } from "@chakra-ui/react";
 
 import { RheedSpot } from "../../generated/lumi";
 import { SPOT_KINDS } from "../../stores/rheedSim";
-import { KIND_LABEL, useKindColors } from "./spotKinds";
+import { KIND_LABEL, isDashedKind, useKindColors } from "./spotKinds";
 import { formatIndex } from "./indices";
 
 const num = (n: number, digits = 1) => n.toFixed(digits);
@@ -67,6 +67,7 @@ const SpotTable = ({
                   boxSize="8px"
                   borderRadius="full"
                   border="2px solid"
+                  borderStyle={isDashedKind(s.kind) ? "dashed" : "solid"}
                   borderColor={colors[s.kind]}
                   mr={1.5}
                 />

@@ -2,7 +2,7 @@ import { Box, Button, HStack, Switch, FormControl, FormLabel, Tooltip, Wrap } fr
 
 import { RheedSpot } from "../../generated/lumi";
 import useRheedSimStore, { SPOT_KINDS } from "../../stores/rheedSim";
-import { KIND_HELP, KIND_LABEL, useKindColors } from "./spotKinds";
+import { KIND_HELP, KIND_LABEL, isDashedKind, useKindColors } from "./spotKinds";
 
 /**
  * The legend is the filter: one toggle per spot kind, with its colour and how
@@ -39,6 +39,7 @@ const SpotLegend = ({ spots, compact = false }: { spots: RheedSpot[]; compact?: 
                     boxSize="10px"
                     borderRadius="full"
                     border="2px solid"
+                    borderStyle={isDashedKind(kind) ? "dashed" : "solid"}
                     borderColor={colors[kind]}
                     bg={on ? undefined : "transparent"}
                   />
